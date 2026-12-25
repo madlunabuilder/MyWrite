@@ -24,11 +24,37 @@ public final class DocumentManager {
 
     public func openFile(at url: URL) throws -> String {
         cancelAutoSave()
-        let content = try String(contentsOf: url, encoding: .utf8)
+        let content = try Self.readTextFile(at: url)
         currentFileURL = url
         isDirty = false
         onSaveStateDidChange?(false, url)
         return content
+    }
+
+    public static func readTextFile(at url: URL) throws -> String {
+        let data = try Data(contentsOf: url)
+        if data.count >= 2 {
+            let b0 = data[0]
+            let b1 = data[1]
+            if (b0 == 0xFF && b1 == 0xFE) || (b0 == 0xFE && b1 == 0xFF) {
+                if let utf16 = String(data: data, encoding: .utf16) {
+                    return utf16
+                }
+            }
+        }
+        if let utf8 = String(data: data, encoding: .utf8) {
+            return utf8
+        }
+        let gb18030Raw = CFStringConvertEncodingToNSStringEncoding(
+            CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)
+        )
+        if let gb = String(data: data, encoding: String.Encoding(rawValue: gb18030Raw)) {
+            return gb
+        }
+        if let utf16 = String(data: data, encoding: .utf16) {
+            return utf16
+        }
+        return try String(contentsOf: url, encoding: .macOSRoman)
     }
 
     public func openFolder(at url: URL) {

@@ -73,11 +73,11 @@ public struct EditorTheme {
         headingColor: NSColor.labelColor,
         linkColor: NSColor.linkColor,
         blockquoteTextColor: NSColor.secondaryLabelColor,
-        blockquoteBarColor: NSColor.separatorColor.blended(withFraction: 0.35, of: .controlAccentColor) ?? NSColor.separatorColor,
+        blockquoteBarColor: NSColor(calibratedRed: 0.851, green: 0.467, blue: 0.341, alpha: 0.72),
         inlineCodeTextColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(calibratedRed: 0.94, green: 0.56, blue: 0.48, alpha: 1.0)
-                : NSColor(calibratedRed: 0.76, green: 0.22, blue: 0.20, alpha: 1.0)
+                ? NSColor(calibratedRed: 0.922, green: 0.553, blue: 0.388, alpha: 1.0)
+                : NSColor(calibratedRed: 0.765, green: 0.345, blue: 0.220, alpha: 1.0)
         },
         inlineCodeBackgroundColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
@@ -91,7 +91,8 @@ public struct EditorTheme {
         },
         codeBlockTextColor: NSColor.labelColor.withAlphaComponent(0.92),
         horizontalRuleColor: NSColor.separatorColor,
-        listMarkerColor: NSColor.secondaryLabelColor
+        listMarkerColor: NSColor.secondaryLabelColor,
+        maxColumnWidth: 780
     )
 
     public var bodyFont: NSFont {

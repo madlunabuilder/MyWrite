@@ -44,9 +44,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.title = "MyWrite"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .visible
-        window.minSize = NSSize(width: 700, height: 480)
-        window.center()
+        window.minSize = NSSize(width: 520, height: 380)
+        window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         window.contentViewController = splitViewController
+        window.setContentSize(NSSize(width: 1120, height: 740))
+        window.center()
 
         super.init(window: window)
         window.delegate = self

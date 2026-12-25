@@ -35,12 +35,16 @@ public final class EditorViewController: NSViewController {
     }
 
     public override func loadView() {
-        let container = NSView()
-        container.wantsLayer = true
-        container.layer?.backgroundColor = markdownStorage.theme.backgroundColor.cgColor
+        let container = EditorBackdropView()
+        container.backdropColor = markdownStorage.theme.backgroundColor
         self.view = container
         setupUI()
         bindCallbacks()
+    }
+
+    public override func viewDidLayout() {
+        super.viewDidLayout()
+        textView.updateContainerInsets()
     }
 
     public func loadMarkdown(_ text: String) {
@@ -71,7 +75,7 @@ public final class EditorViewController: NSViewController {
         view.addSubview(statusBar)
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
@@ -135,5 +139,17 @@ public final class EditorViewController: NSViewController {
         } else {
             wordCountQueue.asyncAfter(deadline: .now() + 0.12, execute: item)
         }
+    }
+}
+
+private final class EditorBackdropView: NSView {
+    var backdropColor: NSColor = .textBackgroundColor {
+        didSet { needsDisplay = true }
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = backdropColor.cgColor
     }
 }

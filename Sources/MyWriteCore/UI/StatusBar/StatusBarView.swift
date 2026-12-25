@@ -52,9 +52,14 @@ public final class StatusBarView: NSView {
         styleModeButton(focusButton, active: isFocusMode)
     }
 
+    public override var wantsUpdateLayer: Bool { true }
+
+    public override func updateLayer() {
+        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+    }
+
     private func setupUI() {
         wantsLayer = true
-        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
 
         separator.boxType = .separator
         separator.translatesAutoresizingMaskIntoConstraints = false
@@ -63,6 +68,8 @@ public final class StatusBarView: NSView {
             label.translatesAutoresizingMaskIntoConstraints = false
             label.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
             label.textColor = NSColor.secondaryLabelColor
+            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
 
         configureModeButton(sourceModeButton, action: #selector(sourceClicked))
@@ -94,6 +101,7 @@ public final class StatusBarView: NSView {
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
 
             leftStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            leftStack.trailingAnchor.constraint(lessThanOrEqualTo: rightStack.leadingAnchor, constant: -10),
             leftStack.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             rightStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),

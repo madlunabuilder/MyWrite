@@ -61,6 +61,7 @@ public final class SidebarViewController: NSViewController {
         segmentedControl.selectedSegment = 0
         segmentedControl.segmentStyle = .automatic
         segmentedControl.controlSize = .small
+        segmentedControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         segmentedControl.target = self
         segmentedControl.action = #selector(tabChanged(_:))
 
@@ -94,6 +95,7 @@ public final class SidebarViewController: NSViewController {
         emptyHintLabel.alignment = .center
         emptyHintLabel.lineBreakMode = .byWordWrapping
         emptyHintLabel.maximumNumberOfLines = 2
+        emptyHintLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         view.addSubview(headerView)
         view.addSubview(divider)
@@ -108,6 +110,7 @@ public final class SidebarViewController: NSViewController {
             headerView.heightAnchor.constraint(equalToConstant: 28),
 
             segmentedControl.leadingAnchor.constraint(equalTo: headerView.leadingAnchor),
+            segmentedControl.trailingAnchor.constraint(lessThanOrEqualTo: openFolderButton.leadingAnchor, constant: -6),
             segmentedControl.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
 
             newFileButton.trailingAnchor.constraint(equalTo: headerView.trailingAnchor),
@@ -159,6 +162,7 @@ public final class SidebarViewController: NSViewController {
         column.resizingMask = .autoresizingMask
         fileOutlineView.addTableColumn(column)
         fileOutlineView.outlineTableColumn = column
+        fileOutlineView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         fileOutlineView.headerView = nil
         fileOutlineView.rowHeight = 26
         fileOutlineView.style = .sourceList
@@ -178,6 +182,7 @@ public final class SidebarViewController: NSViewController {
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("OutlineColumn"))
         column.resizingMask = .autoresizingMask
         headingTableView.addTableColumn(column)
+        headingTableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         headingTableView.headerView = nil
         headingTableView.rowHeight = 25
         headingTableView.style = .sourceList

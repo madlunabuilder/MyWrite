@@ -90,6 +90,8 @@ public final class MarkdownTextView: NSTextView {
         isIncrementalSearchingEnabled = true
         isVerticallyResizable = true
         isHorizontallyResizable = false
+        minSize = NSSize(width: 0, height: 0)
+        maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         autoresizingMask = [.width]
 
         isAutomaticQuoteSubstitutionEnabled = false
@@ -137,13 +139,20 @@ public final class MarkdownTextView: NSTextView {
 
     public func updateContainerInsets() {
         guard let scrollView = enclosingScrollView else { return }
-        let visibleWidth = scrollView.contentView.bounds.width
-        let visibleHeight = scrollView.contentView.bounds.height
+        let visibleWidth = max(120, scrollView.contentView.bounds.width)
+        let visibleHeight = max(120, scrollView.contentView.bounds.height)
+        if abs(frame.width - visibleWidth) > 0.5 {
+            setFrameSize(NSSize(width: visibleWidth, height: max(frame.height, visibleHeight)))
+        }
         let maxCol = markdownStorage.theme.maxColumnWidth
-        let horizontalInset = max(32, floor((visibleWidth - maxCol) / 2))
-        let verticalInset: CGFloat = isTypewriterMode ? max(48, floor(visibleHeight * 0.45)) : 36
+        let horizontalInset = max(28, floor((visibleWidth - maxCol) / 2))
+        let verticalInset: CGFloat = isTypewriterMode ? max(48, floor(visibleHeight * 0.45)) : 32
         if textContainerInset.width != horizontalInset || textContainerInset.height != verticalInset {
             textContainerInset = NSSize(width: horizontalInset, height: verticalInset)
+        }
+        let targetContainerWidth = max(120, visibleWidth - horizontalInset * 2)
+        if let container = textContainer, abs(container.containerSize.width - targetContainerWidth) > 0.5 {
+            container.containerSize = NSSize(width: targetContainerWidth, height: CGFloat.greatestFiniteMagnitude)
         }
     }
 
