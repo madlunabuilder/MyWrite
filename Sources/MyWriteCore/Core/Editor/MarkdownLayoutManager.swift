@@ -40,15 +40,13 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
             ?? paragraphRangeForSelection(oldSelection, in: nsText)
 
         if !isSourceMode {
-            let invalidateTarget: NSRange
-            if oldParaRange == newParaRange {
-                invalidateTarget = newParaRange
-            } else {
-                invalidateTarget = NSUnionRange(oldParaRange, newParaRange)
+            if oldParaRange.length > 0 {
+                invalidateGlyphs(forCharacterRange: oldParaRange, changeInLength: 0, actualCharacterRange: nil)
+                invalidateLayout(forCharacterRange: oldParaRange, actualCharacterRange: nil)
             }
-            if invalidateTarget.length > 0 {
-                invalidateGlyphs(forCharacterRange: invalidateTarget, changeInLength: 0, actualCharacterRange: nil)
-                invalidateLayout(forCharacterRange: invalidateTarget, actualCharacterRange: nil)
+            if newParaRange.length > 0 && newParaRange != oldParaRange {
+                invalidateGlyphs(forCharacterRange: newParaRange, changeInLength: 0, actualCharacterRange: nil)
+                invalidateLayout(forCharacterRange: newParaRange, actualCharacterRange: nil)
             }
         }
 
@@ -205,7 +203,7 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
         guard charRange.length > 0, NSMaxRange(charRange) <= storage.length else { return }
 
         drawBlockDecorations(forGlyphRange: glyphsToShow, storage: storage, origin: origin)
-        drawInlineCodeBackgrounds(forCharRange: charRange, storage: storage, origin: origin)
+        drawInlineCodeBackgrounds(forGlyphRange: glyphsToShow, storage: storage, origin: origin)
     }
 
     private func drawBlockDecorations(
@@ -232,11 +230,16 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
             switch blockKind {
             case .blockquote:
                 self.theme.blockquoteBarColor.setFill()
+                let paraRange = nsText.paragraphRange(for: NSRange(location: lineCharRange.location, length: 0))
+                let isLastLineOfPara = NSMaxRange(lineCharRange) >= NSMaxRange(paraRange)
+                let pStyle = storage.attribute(.paragraphStyle, at: lineCharRange.location, effectiveRange: nil) as? NSParagraphStyle
+                let trailingSpace = isLastLineOfPara ? (pStyle?.paragraphSpacing ?? 0) : 0
+                let barHeight = max(4, rect.height - trailingSpace - 2)
                 let barRect = NSRect(
                     x: origin.x + textContainer.lineFragmentPadding + 4,
-                    y: origin.y + rect.minY + 2,
+                    y: origin.y + rect.minY + 1,
                     width: 3,
-                    height: max(4, rect.height - 4)
+                    height: barHeight
                 )
                 NSBezierPath(roundedRect: barRect, xRadius: 1.5, yRadius: 1.5).fill()
 
@@ -268,14 +271,28 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
 
             case .unorderedList:
                 let paraRange = nsText.paragraphRange(for: NSRange(location: lineCharRange.location, length: 0))
-                if lineCharRange.location == paraRange.location {
+                var markerEffRange = NSRange(location: paraRange.location, length: 0)
+                var markerEnd = paraRange.location
+                if (storage.attribute(.markdownSyntaxMarker, at: paraRange.location, effectiveRange: &markerEffRange) as? Bool) == true {
+                    markerEnd = NSMaxRange(markerEffRange)
+                }
+                if lineCharRange.location <= markerEnd {
                     let contentEnd = CodeFenceCache.trimLineEnd(in: nsText, range: paraRange)
                     let scope = NSRange(location: paraRange.location, length: max(0, contentEnd - paraRange.location))
                     if !InvisibleGlyphCalculator.shouldReveal(scope: scope, selection: self.activeSelection) {
                         let indentLevel = (storage.attribute(.markdownListIndent, at: lineCharRange.location, effectiveRange: nil) as? Int) ?? 0
-                        let bulletX = origin.x + textContainer.lineFragmentPadding + CGFloat(indentLevel) * 18 + 8
-                        let bulletY = origin.y + usedRect.midY - 2.5
-                        let dotRect = NSRect(x: bulletX, y: bulletY, width: 5, height: 5)
+                        let bulletX = origin.x + textContainer.lineFragmentPadding + CGFloat(indentLevel) * 18 + 7
+                        let visibleRange = self.trimNullGlyphs(in: lineGlyphRange)
+                        let centerY: CGFloat
+                        if visibleRange.length > 0 {
+                            let glyphLoc = self.location(forGlyphAt: visibleRange.location)
+                            let font = self.theme.bodyFont
+                            let baselineY = origin.y + rect.minY + glyphLoc.y
+                            centerY = baselineY - (font.ascender + font.descender) * 0.45
+                        } else {
+                            centerY = origin.y + usedRect.midY
+                        }
+                        let dotRect = NSRect(x: bulletX, y: centerY - 2.5, width: 5, height: 5)
                         self.theme.listMarkerColor.setFill()
                         NSBezierPath(ovalIn: dotRect).fill()
                     }
@@ -287,33 +304,83 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
         }
     }
 
-    private func drawInlineCodeBackgrounds(
+    public func inlineCodePillRects(
         forCharRange charRange: NSRange,
+        origin: NSPoint
+    ) -> [NSRect] {
+        guard let storage = textStorage,
+              charRange.length > 0,
+              NSMaxRange(charRange) <= storage.length else {
+            return []
+        }
+
+        var rects: [NSRect] = []
+        storage.enumerateAttribute(.markdownInlineCode, in: charRange, options: []) { value, range, _ in
+            guard (value as? Bool) == true, range.length > 0 else { return }
+            let rawGlyphRange = self.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            let codeGlyphRange = self.trimNullGlyphs(in: rawGlyphRange)
+            guard codeGlyphRange.length > 0 else { return }
+
+            let codeFont = (storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont)
+                ?? self.theme.monospaceFont
+            let ascent = ceil(codeFont.ascender)
+            let descent = ceil(abs(codeFont.descender))
+
+            self.enumerateLineFragments(forGlyphRange: codeGlyphRange) { lineRect, _, container, lineGlyphRange, _ in
+                let subRange = self.trimNullGlyphs(in: NSIntersectionRange(codeGlyphRange, lineGlyphRange))
+                guard subRange.length > 0 else { return }
+
+                let bounds = self.boundingRect(forGlyphRange: subRange, in: container)
+                guard bounds.width > 0 else { return }
+
+                let glyphLoc = self.location(forGlyphAt: subRange.location)
+                let baselineY = origin.y + lineRect.minY + glyphLoc.y
+                let padX: CGFloat = 2.5
+                let padTop: CGFloat = 2.0
+                let padBottom: CGFloat = 2.0
+                let topY = baselineY - ascent - padTop
+                let height = ascent + descent + padTop + padBottom
+
+                let pillRect = NSRect(
+                    x: origin.x + bounds.minX - padX,
+                    y: topY,
+                    width: bounds.width + padX * 2,
+                    height: height
+                )
+                rects.append(pillRect)
+            }
+        }
+        return rects
+    }
+
+    private func drawInlineCodeBackgrounds(
+        forGlyphRange glyphsToShow: NSRange,
         storage: NSTextStorage,
         origin: NSPoint
     ) {
-        storage.enumerateAttribute(.markdownInlineCode, in: charRange, options: []) { value, range, _ in
-            guard (value as? Bool) == true, range.length > 0 else { return }
-            let glyphRange = self.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-            guard glyphRange.length > 0, let container = self.textContainer(forGlyphAt: glyphRange.location, effectiveRange: nil) else {
-                return
-            }
+        let charRange = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+        guard charRange.length > 0, NSMaxRange(charRange) <= storage.length else { return }
 
-            self.theme.inlineCodeBackgroundColor.setFill()
-            self.enumerateEnclosingRects(
-                forGlyphRange: glyphRange,
-                withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                in: container
-            ) { rect, _ in
-                let pillRect = NSRect(
-                    x: origin.x + rect.minX - 2,
-                    y: origin.y + rect.minY + 1,
-                    width: rect.width + 4,
-                    height: max(4, rect.height - 2)
-                )
-                NSBezierPath(roundedRect: pillRect, xRadius: 4, yRadius: 4).fill()
-            }
+        let pills = inlineCodePillRects(forCharRange: charRange, origin: origin)
+        guard !pills.isEmpty else { return }
+
+        theme.inlineCodeBackgroundColor.setFill()
+        for pillRect in pills {
+            NSBezierPath(roundedRect: pillRect, xRadius: 4, yRadius: 4).fill()
         }
+    }
+
+    private func trimNullGlyphs(in glyphRange: NSRange) -> NSRange {
+        guard glyphRange.length > 0 else { return NSRange(location: glyphRange.location, length: 0) }
+        var start = glyphRange.location
+        var end = min(NSMaxRange(glyphRange), numberOfGlyphs)
+        while start < end && propertyForGlyph(at: start) == .null {
+            start += 1
+        }
+        while end > start && propertyForGlyph(at: end - 1) == .null {
+            end -= 1
+        }
+        return NSRange(location: start, length: max(0, end - start))
     }
 
     private func updateFocusDimming(previousParagraph: NSRange, currentParagraph: NSRange) {

@@ -250,6 +250,19 @@ public final class MarkdownTextStorage: NSTextStorage {
             let pRange = paragraph.range
             guard pRange.length > 0, NSMaxRange(pRange) <= backingStore.length else { continue }
 
+            if paragraph.blockKind == .paragraph && paragraph.contentRange.length == 0 {
+                backingStore.addAttributes(
+                    [
+                        .font: theme.emptyLineFont,
+                        .paragraphStyle: theme.emptyLineParagraphStyle(),
+                        .markdownBlockKind: MarkdownBlockKind.paragraph.rawValue,
+                        .markdownListIndent: 0
+                    ],
+                    range: pRange
+                )
+                continue
+            }
+
             let pStyle = theme.paragraphStyle(
                 for: paragraph.blockKind,
                 listIndentLevel: paragraph.listIndentLevel

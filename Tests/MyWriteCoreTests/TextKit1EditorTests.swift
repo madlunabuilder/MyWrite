@@ -89,4 +89,35 @@ struct TextKit1EditorTests {
         let revealedGlyphIndex = layoutManager.glyphIndexForCharacter(at: 0)
         #expect(layoutManager.propertyForGlyph(at: revealedGlyphIndex) != .null)
     }
+
+    @Test @MainActor func inlineCodePillsHaveTightHeightAndRespectListIndentOnWrap() {
+        let (storage, layoutManager, container, textView) = MarkdownTextView.makeEditor()
+        container.containerSize = NSSize(width: 440, height: CGFloat.greatestFiniteMagnitude)
+        let sample = """
+        # 《道门加特林》工作区协作与同步
+
+        本工作区用于长篇小说《道门加特林》的本地协作。
+
+        ## 一、每次新会话启动必做
+
+        1. **先读交接入口**：查看 `道门加特林 / 正史定稿库 / 00_跨端同步对接文档`。
+        2. **按需查阅正史库**：查阅 `01~06` 文档。
+        - 云盘根路径：`gdrive:小说/道门加特林` ↔ 本地路径：`/Users/rook/AntigravityWorkspace/道门加特林`
+        - 工作区根目录的 `GEMINI.md` 仅本地使用，不同步到云盘。
+        """
+        textView.loadMarkdown(sample)
+        let geminiLoc = (storage.string as NSString).range(of: "工作区根目录").location + 2
+        textView.setSelectedRange(NSRange(location: geminiLoc, length: 0))
+        layoutManager.ensureLayout(for: container)
+
+        let pills = layoutManager.inlineCodePillRects(
+            forCharRange: NSRange(location: 0, length: storage.length),
+            origin: .zero
+        )
+        #expect(pills.count >= 6)
+        for pill in pills {
+            #expect(pill.height > 16 && pill.height < 26)
+            #expect(pill.minX >= 18)
+        }
+    }
 }

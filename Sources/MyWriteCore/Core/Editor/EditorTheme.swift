@@ -19,7 +19,7 @@ public struct EditorTheme {
 
     public let bodyFontSize: CGFloat
     public let codeFontSize: CGFloat
-    public let lineHeightMultiple: CGFloat
+    public let bodyLineSpacing: CGFloat
     public let maxColumnWidth: CGFloat
 
     public init(
@@ -40,8 +40,8 @@ public struct EditorTheme {
         listMarkerColor: NSColor,
         bodyFontSize: CGFloat = 16,
         codeFontSize: CGFloat = 14,
-        lineHeightMultiple: CGFloat = 1.65,
-        maxColumnWidth: CGFloat = 760
+        bodyLineSpacing: CGFloat = 4.5,
+        maxColumnWidth: CGFloat = 780
     ) {
         self.backgroundColor = backgroundColor
         self.textColor = textColor
@@ -60,7 +60,7 @@ public struct EditorTheme {
         self.listMarkerColor = listMarkerColor
         self.bodyFontSize = bodyFontSize
         self.codeFontSize = codeFontSize
-        self.lineHeightMultiple = lineHeightMultiple
+        self.bodyLineSpacing = bodyLineSpacing
         self.maxColumnWidth = maxColumnWidth
     }
 
@@ -81,7 +81,7 @@ public struct EditorTheme {
         },
         inlineCodeBackgroundColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(calibratedWhite: 1.0, alpha: 0.08)
+                ? NSColor(calibratedWhite: 1.0, alpha: 0.09)
                 : NSColor(calibratedWhite: 0.0, alpha: 0.055)
         },
         codeBlockBackgroundColor: NSColor(name: nil) { appearance in
@@ -98,6 +98,10 @@ public struct EditorTheme {
     public var bodyFont: NSFont {
         NSFont(name: "PingFangSC-Regular", size: bodyFontSize)
             ?? NSFont.systemFont(ofSize: bodyFontSize, weight: .regular)
+    }
+
+    public var emptyLineFont: NSFont {
+        NSFont.systemFont(ofSize: 10, weight: .regular)
     }
 
     public var boldFont: NSFont {
@@ -130,59 +134,72 @@ public struct EditorTheme {
     public func headingFont(level: Int) -> NSFont {
         let size: CGFloat
         switch level {
-        case 1: size = bodyFontSize * 1.75
-        case 2: size = bodyFontSize * 1.45
-        case 3: size = bodyFontSize * 1.25
-        case 4: size = bodyFontSize * 1.12
-        case 5: size = bodyFontSize * 1.04
-        default: size = bodyFontSize * 0.96
+        case 1: size = bodyFontSize * 1.62
+        case 2: size = bodyFontSize * 1.32
+        case 3: size = bodyFontSize * 1.15
+        case 4: size = bodyFontSize * 1.06
+        case 5: size = bodyFontSize * 1.0
+        default: size = bodyFontSize * 0.94
         }
         return NSFont(name: "PingFangSC-Semibold", size: size)
             ?? NSFont.systemFont(ofSize: size, weight: .semibold)
     }
 
+    public func emptyLineParagraphStyle() -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineHeightMultiple = 1.0
+        style.lineSpacing = 0
+        style.paragraphSpacing = 0
+        style.paragraphSpacingBefore = 0
+        return style
+    }
+
     public func paragraphStyle(for blockKind: MarkdownBlockKind, listIndentLevel: Int = 0) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
-        style.lineHeightMultiple = lineHeightMultiple
-        style.paragraphSpacing = 8
+        style.lineHeightMultiple = 1.0
+        style.lineSpacing = bodyLineSpacing
+        style.paragraphSpacing = 4
 
         switch blockKind {
         case .heading1:
-            style.lineHeightMultiple = 1.35
-            style.paragraphSpacingBefore = 20
-            style.paragraphSpacing = 12
-        case .heading2:
-            style.lineHeightMultiple = 1.4
-            style.paragraphSpacingBefore = 18
-            style.paragraphSpacing = 10
-        case .heading3:
-            style.lineHeightMultiple = 1.45
-            style.paragraphSpacingBefore = 14
-            style.paragraphSpacing = 8
-        case .heading4, .heading5, .heading6:
-            style.lineHeightMultiple = 1.5
+            style.lineSpacing = 4
             style.paragraphSpacingBefore = 10
-            style.paragraphSpacing = 6
+            style.paragraphSpacing = 4
+        case .heading2:
+            style.lineSpacing = 3.5
+            style.paragraphSpacingBefore = 8
+            style.paragraphSpacing = 3
+        case .heading3:
+            style.lineSpacing = 3
+            style.paragraphSpacingBefore = 6
+            style.paragraphSpacing = 2
+        case .heading4, .heading5, .heading6:
+            style.lineSpacing = 3
+            style.paragraphSpacingBefore = 4
+            style.paragraphSpacing = 2
         case .blockquote:
-            style.firstLineHeadIndent = 18
-            style.headIndent = 18
-            style.paragraphSpacing = 8
+            style.lineSpacing = 4
+            style.firstLineHeadIndent = 16
+            style.headIndent = 16
+            style.paragraphSpacing = 4
         case .unorderedList:
-            let indent = CGFloat(listIndentLevel) * 18 + 22
+            let indent = CGFloat(listIndentLevel) * 18 + 20
+            style.lineSpacing = 4
             style.firstLineHeadIndent = indent
             style.headIndent = indent
-            style.paragraphSpacing = 5
+            style.paragraphSpacing = 3
         case .orderedList:
             let indent = CGFloat(listIndentLevel) * 18
+            style.lineSpacing = 4
             style.firstLineHeadIndent = indent
             style.headIndent = indent + 22
-            style.paragraphSpacing = 5
+            style.paragraphSpacing = 3
         case .horizontalRule:
-            style.lineHeightMultiple = 1.4
-            style.paragraphSpacingBefore = 10
-            style.paragraphSpacing = 10
+            style.lineSpacing = 0
+            style.paragraphSpacingBefore = 6
+            style.paragraphSpacing = 6
         case .fencedCodeDelimiter, .fencedCodeBody:
-            style.lineHeightMultiple = 1.45
+            style.lineSpacing = 3
             style.firstLineHeadIndent = 14
             style.headIndent = 14
             style.tailIndent = -14
@@ -195,8 +212,9 @@ public struct EditorTheme {
 
     public func sourceParagraphStyle() -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
-        style.lineHeightMultiple = 1.55
-        style.paragraphSpacing = 4
+        style.lineHeightMultiple = 1.0
+        style.lineSpacing = 4
+        style.paragraphSpacing = 2
         return style
     }
 
