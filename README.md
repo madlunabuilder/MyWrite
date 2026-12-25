@@ -24,9 +24,25 @@
 
 详细的产品设计、性能优化原则与分阶段开发计划见 [DESIGN.md](./DESIGN.md)。
 
-- [ ] **v0.1 MVP**：单栏 Typora 风格实时编辑（隐形字形 + 段落增量解析 + 中文输入法防卡顿）、文件侧边栏、大纲目录、中文字数统计、打字机/专注模式、基础快捷键
+- [x] **v0.1 MVP**：单栏 Typora 风格实时编辑（隐形字形 + 段落增量解析 + 中文输入法防卡顿）、文件侧边栏、大纲目录、中文字数统计、打字机/专注模式、基础快捷键
 - [ ] **v0.2 双场景导出**：一键复制网文纯文本、一键复制微信公众号内联 CSS 富文本、多套内置公众号排版主题、按需懒加载公众号预览窗口
 - [ ] **v0.3 写作打磨**：本地图片拖拽与粘贴管理、单章字数目标、自定义主题/字体设置、Universal Binary 打包发布
+
+## 构建与运行
+
+```bash
+# 编译与测试
+swift build
+swift test
+
+# 打包当前架构的 .app 并运行
+./Scripts/build-app.sh
+open build/MyWrite.app
+
+# 打包 Universal Binary（x86_64 + arm64）
+./Scripts/build-app.sh --universal
+open build/MyWrite.app
+```
 
 ## License
 
