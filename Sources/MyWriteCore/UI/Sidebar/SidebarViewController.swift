@@ -10,6 +10,7 @@ public final class SidebarViewController: NSViewController {
     public var onSelectOutlineItem: ((OutlineItem) -> Void)?
     public var onRequestOpenFolder: (() -> Void)?
     public var onRequestNewFile: (() -> Void)?
+    public var onTabDidChange: ((Tab) -> Void)?
 
     private var fileNodes: [FileTreeNode] = []
     private var outlineItems: [OutlineItem] = []
@@ -210,6 +211,7 @@ public final class SidebarViewController: NSViewController {
     @objc private func tabChanged(_ sender: NSSegmentedControl) {
         if let tab = Tab(rawValue: sender.selectedSegment) {
             selectTab(tab)
+            onTabDidChange?(tab)
         }
     }
 

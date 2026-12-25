@@ -140,8 +140,9 @@ public final class MarkdownTextView: NSTextView {
 
     public func updateContainerInsets() {
         guard let scrollView = enclosingScrollView else { return }
-        let visibleWidth = max(120, floor(scrollView.contentView.bounds.width))
-        let visibleHeight = max(120, floor(scrollView.contentView.bounds.height))
+        let clipView = scrollView.contentView
+        let visibleWidth = max(120, floor(clipView.bounds.width))
+        let visibleHeight = max(120, floor(clipView.bounds.height))
         let maxCol = markdownStorage.theme.maxColumnWidth
         let minSideInset: CGFloat = 28
         let targetContainerWidth = floor(min(maxCol, max(120, visibleWidth - minSideInset * 2)))
@@ -154,6 +155,15 @@ public final class MarkdownTextView: NSTextView {
         if abs(textContainerInset.width - horizontalInset) >= 1 || abs(textContainerInset.height - verticalInset) >= 1 {
             textContainerInset = NSSize(width: horizontalInset, height: verticalInset)
             needsDisplay = true
+        }
+        if abs(frame.width - visibleWidth) >= 1 || frame.origin.x != 0 {
+            let currentHeight = max(frame.height, visibleHeight)
+            frame = NSRect(x: 0, y: 0, width: visibleWidth, height: currentHeight)
+            needsDisplay = true
+        }
+        if clipView.bounds.origin.x != 0 {
+            clipView.setBoundsOrigin(NSPoint(x: 0, y: clipView.bounds.origin.y))
+            scrollView.reflectScrolledClipView(clipView)
         }
     }
 

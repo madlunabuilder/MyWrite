@@ -2,7 +2,8 @@ import AppKit
 import UniformTypeIdentifiers
 
 public final class MainWindowController: NSWindowController, NSWindowDelegate {
-    public let splitViewController = MainSplitViewController()
+    public let preferences: LayoutPreferences
+    public let splitViewController: MainSplitViewController
     public let documentManager = DocumentManager()
 
     private static let welcomeMarkdown = """
@@ -34,9 +35,13 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     ```
     """
 
-    public init() {
+    public init(preferences: LayoutPreferences = LayoutPreferences()) {
+        self.preferences = preferences
+        self.splitViewController = MainSplitViewController(preferences: preferences)
+
+        let defaultRect = NSRect(x: 0, y: 0, width: 1120, height: 740)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
+            contentRect: defaultRect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -47,12 +52,19 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.minSize = NSSize(width: 520, height: 380)
         window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         window.contentViewController = splitViewController
-        window.setContentSize(NSSize(width: 1120, height: 740))
-        window.center()
+
+        if let savedFrame = preferences.windowFrame {
+            let clamped = Self.clampedFrameToVisibleScreen(savedFrame)
+            window.setFrame(clamped, display: false)
+        } else {
+            window.setContentSize(defaultRect.size)
+            window.center()
+        }
 
         super.init(window: window)
         window.delegate = self
         bindControllers()
+        restorePreferences()
         loadInitialDocument()
     }
 
@@ -105,6 +117,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self?.splitViewController.editorViewController.textView.string ?? ""
             }
         }
+        editor.onModeDidChange = { [weak self] isSource, isTypewriter, isFocus in
+            guard let self else { return }
+            self.preferences.isSourceMode = isSource
+            self.preferences.isTypewriterMode = isTypewriter
+            self.preferences.isFocusMode = isFocus
+        }
 
         sidebar.onSelectFile = { [weak self] url in
             self?.openURL(url)
@@ -118,6 +136,49 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         sidebar.onRequestNewFile = { [weak self] in
             self?.newDocument(nil)
         }
+        sidebar.onTabDidChange = { [weak self] tab in
+            self?.preferences.sidebarTabRawValue = tab.rawValue
+        }
+    }
+
+    private func restorePreferences() {
+        if let tab = SidebarViewController.Tab(rawValue: preferences.sidebarTabRawValue) {
+            splitViewController.sidebarViewController.selectTab(tab)
+        }
+        let tv = splitViewController.editorViewController.textView
+        tv.isSourceMode = preferences.isSourceMode
+        tv.isTypewriterMode = preferences.isTypewriterMode
+        tv.isFocusMode = preferences.isFocusMode
+        splitViewController.applyRestoredLayoutIfNeeded()
+    }
+
+    private func persistWindowFrame() {
+        guard let frame = window?.frame else { return }
+        preferences.windowFrame = frame
+    }
+
+    private static func clampedFrameToVisibleScreen(_ frame: NSRect) -> NSRect {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return frame }
+        let targetScreen = screens.first { $0.visibleFrame.intersects(frame) } ?? NSScreen.main ?? screens[0]
+        let visible = targetScreen.visibleFrame
+        let width = min(max(520, frame.width), visible.width)
+        let height = min(max(380, frame.height), visible.height)
+        let x = max(visible.minX, min(frame.origin.x, visible.maxX - width))
+        let y = max(visible.minY, min(frame.origin.y, visible.maxY - height))
+        return NSRect(x: x, y: y, width: width, height: height)
+    }
+
+    public func windowDidResize(_ notification: Notification) {
+        persistWindowFrame()
+    }
+
+    public func windowDidMove(_ notification: Notification) {
+        persistWindowFrame()
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        persistWindowFrame()
     }
 
     private func loadInitialDocument() {
@@ -236,15 +297,21 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc public func toggleSourceMode(_ sender: Any?) {
-        splitViewController.editorViewController.textView.toggleSourceMode()
+        let tv = splitViewController.editorViewController.textView
+        tv.toggleSourceMode()
+        preferences.isSourceMode = tv.isSourceMode
     }
 
     @objc public func toggleTypewriterMode(_ sender: Any?) {
-        splitViewController.editorViewController.textView.toggleTypewriterMode()
+        let tv = splitViewController.editorViewController.textView
+        tv.toggleTypewriterMode()
+        preferences.isTypewriterMode = tv.isTypewriterMode
     }
 
     @objc public func toggleFocusMode(_ sender: Any?) {
-        splitViewController.editorViewController.textView.toggleFocusMode()
+        let tv = splitViewController.editorViewController.textView
+        tv.toggleFocusMode()
+        preferences.isFocusMode = tv.isFocusMode
     }
 
     @objc public func formatHeading1(_ sender: Any?) { splitViewController.editorViewController.textView.applyHeading(level: 1) }

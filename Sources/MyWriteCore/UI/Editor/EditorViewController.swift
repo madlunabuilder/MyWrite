@@ -10,6 +10,7 @@ public final class EditorViewController: NSViewController {
 
     public var onOutlineDidChange: (([OutlineItem]) -> Void)?
     public var onDocumentEdited: (() -> Void)?
+    public var onModeDidChange: ((Bool, Bool, Bool) -> Void)?
 
     private var wordCountWorkItem: DispatchWorkItem?
     private let wordCountQueue = DispatchQueue(label: "com.mywrite.wordcount", qos: .userInitiated)
@@ -92,6 +93,11 @@ public final class EditorViewController: NSViewController {
                 isSourceMode: self.textView.isSourceMode,
                 isTypewriterMode: self.textView.isTypewriterMode,
                 isFocusMode: self.textView.isFocusMode
+            )
+            self.onModeDidChange?(
+                self.textView.isSourceMode,
+                self.textView.isTypewriterMode,
+                self.textView.isFocusMode
             )
         }
 

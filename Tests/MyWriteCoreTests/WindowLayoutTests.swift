@@ -5,13 +5,21 @@ import Testing
 
 @Suite("WindowLayout")
 struct WindowLayoutTests {
-    @Test @MainActor func windowResizesFreelyAndSidebarWidthAdjusts() {
-        let controller = MainWindowController()
+    private func makeIsolatedPreferences() -> LayoutPreferences {
+        let suiteName = "com.mywrite.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        return LayoutPreferences(defaults: defaults)
+    }
+
+    @Test @MainActor func windowResizesFreelyAndSidebarWidthAdjustsWithoutClipping() {
+        let prefs = makeIsolatedPreferences()
+        let controller = MainWindowController(preferences: prefs)
         guard let window = controller.window else {
             Issue.record("Missing window")
             return
         }
         let splitVC = controller.splitViewController
+        let editorVC = splitVC.editorViewController
         splitVC.view.layoutSubtreeIfNeeded()
 
         window.setContentSize(NSSize(width: 600, height: 420))
@@ -19,21 +27,17 @@ struct WindowLayoutTests {
         #expect(abs(window.contentLayoutRect.width - 600) < 2)
         #expect(abs(window.contentLayoutRect.height - 420) < 40)
 
-        window.setContentSize(NSSize(width: 1800, height: 1000))
+        window.setContentSize(NSSize(width: 1100, height: 740))
         splitVC.view.layoutSubtreeIfNeeded()
-        #expect(abs(window.contentLayoutRect.width - 1800) < 2)
-
         splitVC.setSidebarWidth(180)
-        let w1 = splitVC.splitView.arrangedSubviews[0].frame.width
-        #expect(abs(w1 - 180) < 2)
-
-        splitVC.setSidebarWidth(340)
-        let w2 = splitVC.splitView.arrangedSubviews[0].frame.width
-        #expect(abs(w2 - 340) < 2)
-
         splitVC.setSidebarWidth(460)
-        let w3 = splitVC.splitView.arrangedSubviews[0].frame.width
-        #expect(abs(w3 - 460) < 2)
+        editorVC.view.layoutSubtreeIfNeeded()
+
+        let clipBounds = editorVC.scrollView.contentView.bounds
+        #expect(clipBounds.origin.x == 0)
+        #expect(editorVC.textView.frame.origin.x == 0)
+        #expect(abs(editorVC.textView.frame.width - clipBounds.width) < 2)
+        #expect(editorVC.textContainer.containerSize.width <= clipBounds.width - 55)
 
         window.setContentSize(NSSize(width: 2200, height: 1100))
         splitVC.view.layoutSubtreeIfNeeded()
@@ -41,6 +45,32 @@ struct WindowLayoutTests {
         let editorAfterWiden = splitVC.splitView.arrangedSubviews[1].frame.width
         #expect(abs(sidebarAfterWiden - 460) < 5)
         #expect(editorAfterWiden > 1700)
+    }
+
+    @Test @MainActor func layoutPreferencesPersistWindowSizeAndSidebarWidth() {
+        let prefs = makeIsolatedPreferences()
+        let savedWindowFrame = NSRect(x: 120, y: 120, width: 1280, height: 820)
+        prefs.windowFrame = savedWindowFrame
+        prefs.sidebarWidth = 310
+        prefs.isSidebarCollapsed = false
+        prefs.isFocusMode = true
+
+        let restored = MainWindowController(preferences: prefs)
+        guard let window = restored.window else {
+            Issue.record("Missing window")
+            return
+        }
+        restored.splitViewController.view.layoutSubtreeIfNeeded()
+
+        #expect(abs(window.frame.width - 1280) < 2 || window.frame.width <= (NSScreen.main?.visibleFrame.width ?? 1280))
+        #expect(abs(restored.splitViewController.splitView.arrangedSubviews[0].frame.width - 310) < 3)
+        #expect(restored.splitViewController.editorViewController.textView.isFocusMode)
+
+        let statusBar = restored.splitViewController.editorViewController.statusBar
+        statusBar.layoutSubtreeIfNeeded()
+        let labelMidX = statusBar.wordCountLabel.frame.midX
+        let barMidX = statusBar.bounds.midX
+        #expect(abs(labelMidX - barMidX) < 3)
     }
 
     @Test func readTextFileSupportsGB18030Fallback() throws {

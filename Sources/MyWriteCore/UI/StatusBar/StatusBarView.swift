@@ -59,6 +59,7 @@ public final class StatusBarView: NSView {
         separator.translatesAutoresizingMaskIntoConstraints = false
 
         wordCountLabel.toolTip = "正文字数(带标点符号的字数)"
+        wordCountLabel.alignment = .center
         for label in [wordCountLabel, saveStatusLabel] {
             label.translatesAutoresizingMaskIntoConstraints = false
             label.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
@@ -72,12 +73,6 @@ public final class StatusBarView: NSView {
         configureModeButton(focusButton, toolTip: "专注模式：淡化非当前段落 (⌘⇧F)", action: #selector(focusClicked))
         updateModes(isSourceMode: false, isTypewriterMode: false, isFocusMode: false)
 
-        let leftStack = NSStackView(views: [wordCountLabel, saveStatusLabel])
-        leftStack.translatesAutoresizingMaskIntoConstraints = false
-        leftStack.orientation = .horizontal
-        leftStack.spacing = 14
-        leftStack.alignment = .centerY
-
         let rightStack = NSStackView(views: [focusButton, typewriterButton, sourceModeButton])
         rightStack.translatesAutoresizingMaskIntoConstraints = false
         rightStack.orientation = .horizontal
@@ -85,8 +80,12 @@ public final class StatusBarView: NSView {
         rightStack.alignment = .centerY
 
         addSubview(separator)
-        addSubview(leftStack)
+        addSubview(saveStatusLabel)
+        addSubview(wordCountLabel)
         addSubview(rightStack)
+
+        let centerXConstraint = wordCountLabel.centerXAnchor.constraint(equalTo: centerXAnchor)
+        centerXConstraint.priority = NSLayoutConstraint.Priority(740)
 
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 28),
@@ -95,9 +94,13 @@ public final class StatusBarView: NSView {
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
 
-            leftStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            leftStack.trailingAnchor.constraint(lessThanOrEqualTo: rightStack.leadingAnchor, constant: -10),
-            leftStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            saveStatusLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            saveStatusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+
+            centerXConstraint,
+            wordCountLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            wordCountLabel.leadingAnchor.constraint(greaterThanOrEqualTo: saveStatusLabel.trailingAnchor, constant: 10),
+            wordCountLabel.trailingAnchor.constraint(lessThanOrEqualTo: rightStack.leadingAnchor, constant: -10),
 
             rightStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             rightStack.centerYAnchor.constraint(equalTo: centerYAnchor)
