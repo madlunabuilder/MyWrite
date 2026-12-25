@@ -13,7 +13,6 @@ public final class EditorViewController: NSViewController {
 
     private var wordCountWorkItem: DispatchWorkItem?
     private let wordCountQueue = DispatchQueue(label: "com.mywrite.wordcount", qos: .userInitiated)
-    private var frameObserver: NSObjectProtocol?
 
     public init() {
         let stack = MarkdownTextView.makeEditor()
@@ -26,12 +25,6 @@ public final class EditorViewController: NSViewController {
 
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
-    }
-
-    deinit {
-        if let observer = frameObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
     }
 
     public override func loadView() {
@@ -66,9 +59,6 @@ public final class EditorViewController: NSViewController {
         scrollView.backgroundColor = markdownStorage.theme.backgroundColor
         scrollView.documentView = textView
 
-        scrollView.contentView.postsBoundsChangedNotifications = true
-        scrollView.contentView.postsFrameChangedNotifications = true
-
         statusBar.translatesAutoresizingMaskIntoConstraints = false
 
         view.addSubview(scrollView)
@@ -84,14 +74,6 @@ public final class EditorViewController: NSViewController {
             statusBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             statusBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-
-        frameObserver = NotificationCenter.default.addObserver(
-            forName: NSView.frameDidChangeNotification,
-            object: scrollView.contentView,
-            queue: .main
-        ) { [weak self] _ in
-            self?.textView.updateContainerInsets()
-        }
     }
 
     private func bindCallbacks() {

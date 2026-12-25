@@ -120,4 +120,31 @@ struct TextKit1EditorTests {
             #expect(pill.minX >= 18)
         }
     }
+
+    @Test @MainActor func focusModeDimsOtherParagraphsAndNonContiguousLayoutEnabled() {
+        let (storage, layoutManager, container, textView) = MarkdownTextView.makeEditor()
+        #expect(layoutManager.allowsNonContiguousLayout)
+        #expect(!container.widthTracksTextView)
+
+        textView.loadMarkdown("第一段文字。\n\n第二段文字。\n\n第三段文字。")
+        textView.setSelectedRange(NSRange(location: 2, length: 0))
+        textView.toggleFocusMode()
+        #expect(textView.isFocusMode)
+        #expect(layoutManager.isFocusMode)
+
+        let para1Color = layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: 2, effectiveRange: nil)
+        let para2Loc = (storage.string as NSString).range(of: "第二段").location
+        let para2Color = layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: para2Loc, effectiveRange: nil)
+        #expect(para1Color == nil)
+        #expect(para2Color != nil)
+
+        textView.setSelectedRange(NSRange(location: para2Loc + 1, length: 0))
+        let para1AfterMove = layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: 2, effectiveRange: nil)
+        let para2AfterMove = layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: para2Loc, effectiveRange: nil)
+        #expect(para1AfterMove != nil)
+        #expect(para2AfterMove == nil)
+
+        let stats = WordCountStats(cjkCharacters: 1234, totalWithPunctuation: 1456, latinWords: 0, paragraphs: 3)
+        #expect(StatusBarView.formattedWordCount(stats) == "1234(1456)")
+    }
 }

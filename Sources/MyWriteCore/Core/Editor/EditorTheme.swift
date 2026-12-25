@@ -69,7 +69,11 @@ public struct EditorTheme {
         textColor: NSColor.labelColor,
         mutedTextColor: NSColor.secondaryLabelColor,
         syntaxMarkerColor: NSColor.tertiaryLabelColor,
-        focusDimmedTextColor: NSColor.labelColor.withAlphaComponent(0.24),
+        focusDimmedTextColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(calibratedWhite: 1.0, alpha: 0.22)
+                : NSColor(calibratedWhite: 0.0, alpha: 0.22)
+        },
         headingColor: NSColor.labelColor,
         linkColor: NSColor.linkColor,
         blockquoteTextColor: NSColor.secondaryLabelColor,

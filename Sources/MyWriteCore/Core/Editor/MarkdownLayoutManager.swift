@@ -11,11 +11,13 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
 
     public override init() {
         super.init()
+        self.allowsNonContiguousLayout = true
         self.delegate = self
     }
 
     public required init?(coder: NSCoder) {
         super.init(coder: coder)
+        self.allowsNonContiguousLayout = true
         self.delegate = self
     }
 
@@ -77,9 +79,11 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
 
         if clampedDirty.length > 0 {
             addTemporaryAttribute(.foregroundColor, value: theme.focusDimmedTextColor, forCharacterRange: clampedDirty)
+            invalidateDisplay(forCharacterRange: clampedDirty)
         }
         if currentPara.length > 0 {
             removeTemporaryAttribute(.foregroundColor, forCharacterRange: currentPara)
+            invalidateDisplay(forCharacterRange: currentPara)
         }
         previousActiveParagraphRange = currentPara
     }
@@ -90,16 +94,17 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
         guard fullRange.length > 0 else { return }
 
         removeTemporaryAttribute(.foregroundColor, forCharacterRange: fullRange)
-        guard isFocusMode else { return }
-
-        addTemporaryAttribute(.foregroundColor, value: theme.focusDimmedTextColor, forCharacterRange: fullRange)
-        let nsText = storage.string as NSString
-        let clampedSel = clampedRange(activeSelection, maxLength: storage.length)
-        let currentPara = paragraphRangeForSelection(clampedSel, in: nsText)
-        if currentPara.length > 0 {
-            removeTemporaryAttribute(.foregroundColor, forCharacterRange: currentPara)
+        if isFocusMode {
+            addTemporaryAttribute(.foregroundColor, value: theme.focusDimmedTextColor, forCharacterRange: fullRange)
+            let nsText = storage.string as NSString
+            let clampedSel = clampedRange(activeSelection, maxLength: storage.length)
+            let currentPara = paragraphRangeForSelection(clampedSel, in: nsText)
+            if currentPara.length > 0 {
+                removeTemporaryAttribute(.foregroundColor, forCharacterRange: currentPara)
+            }
+            previousActiveParagraphRange = currentPara
         }
-        previousActiveParagraphRange = currentPara
+        invalidateDisplay(forCharacterRange: fullRange)
     }
 
     public func invalidateAllGlyphsAndLayout() {
@@ -387,9 +392,11 @@ public final class MarkdownLayoutManager: NSLayoutManager, NSLayoutManagerDelega
         guard previousParagraph != currentParagraph else { return }
         if previousParagraph.length > 0 {
             addTemporaryAttribute(.foregroundColor, value: theme.focusDimmedTextColor, forCharacterRange: previousParagraph)
+            invalidateDisplay(forCharacterRange: previousParagraph)
         }
         if currentParagraph.length > 0 {
             removeTemporaryAttribute(.foregroundColor, forCharacterRange: currentParagraph)
+            invalidateDisplay(forCharacterRange: currentParagraph)
         }
     }
 

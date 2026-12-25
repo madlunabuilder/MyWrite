@@ -19,6 +19,7 @@ public final class MarkdownTextView: NSTextView {
         didSet {
             guard isFocusMode != oldValue else { return }
             markdownLayoutManager.setFocusMode(isFocusMode)
+            needsDisplay = true
             onModeDidChange?()
         }
     }
@@ -50,8 +51,8 @@ public final class MarkdownTextView: NSTextView {
         let layoutManager = MarkdownLayoutManager()
         storage.addLayoutManager(layoutManager)
 
-        let textContainer = NSTextContainer(size: NSSize(width: 760, height: CGFloat.greatestFiniteMagnitude))
-        textContainer.widthTracksTextView = true
+        let textContainer = NSTextContainer(size: NSSize(width: 780, height: CGFloat.greatestFiniteMagnitude))
+        textContainer.widthTracksTextView = false
         textContainer.heightTracksTextView = false
         layoutManager.addTextContainer(textContainer)
 
@@ -139,20 +140,20 @@ public final class MarkdownTextView: NSTextView {
 
     public func updateContainerInsets() {
         guard let scrollView = enclosingScrollView else { return }
-        let visibleWidth = max(120, scrollView.contentView.bounds.width)
-        let visibleHeight = max(120, scrollView.contentView.bounds.height)
-        if abs(frame.width - visibleWidth) > 0.5 {
-            setFrameSize(NSSize(width: visibleWidth, height: max(frame.height, visibleHeight)))
-        }
+        let visibleWidth = max(120, floor(scrollView.contentView.bounds.width))
+        let visibleHeight = max(120, floor(scrollView.contentView.bounds.height))
         let maxCol = markdownStorage.theme.maxColumnWidth
-        let horizontalInset = max(28, floor((visibleWidth - maxCol) / 2))
+        let minSideInset: CGFloat = 28
+        let targetContainerWidth = floor(min(maxCol, max(120, visibleWidth - minSideInset * 2)))
+        let horizontalInset = max(minSideInset, floor((visibleWidth - targetContainerWidth) / 2))
         let verticalInset: CGFloat = isTypewriterMode ? max(48, floor(visibleHeight * 0.45)) : 32
-        if textContainerInset.width != horizontalInset || textContainerInset.height != verticalInset {
-            textContainerInset = NSSize(width: horizontalInset, height: verticalInset)
-        }
-        let targetContainerWidth = max(120, visibleWidth - horizontalInset * 2)
-        if let container = textContainer, abs(container.containerSize.width - targetContainerWidth) > 0.5 {
+
+        if let container = textContainer, abs(container.containerSize.width - targetContainerWidth) >= 1 {
             container.containerSize = NSSize(width: targetContainerWidth, height: CGFloat.greatestFiniteMagnitude)
+        }
+        if abs(textContainerInset.width - horizontalInset) >= 1 || abs(textContainerInset.height - verticalInset) >= 1 {
+            textContainerInset = NSSize(width: horizontalInset, height: verticalInset)
+            needsDisplay = true
         }
     }
 

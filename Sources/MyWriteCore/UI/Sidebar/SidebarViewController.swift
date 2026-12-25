@@ -25,11 +25,7 @@ public final class SidebarViewController: NSViewController {
     private let emptyHintLabel = NSTextField(labelWithString: "")
 
     public override func loadView() {
-        let visualEffect = NSVisualEffectView()
-        visualEffect.material = .sidebar
-        visualEffect.blendingMode = .behindWindow
-        visualEffect.state = .followsWindowActiveState
-        self.view = visualEffect
+        self.view = SidebarBackdropView()
         setupLayout()
     }
 
@@ -346,5 +342,19 @@ extension SidebarViewController: NSTableViewDataSource, NSTableViewDelegate {
             : NSFont.systemFont(ofSize: 12.5, weight: .regular)
         cell.textField?.textColor = item.level <= 2 ? NSColor.labelColor : NSColor.secondaryLabelColor
         return cell
+    }
+}
+
+private final class SidebarBackdropView: NSView {
+    private let bgColor = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(calibratedRed: 0.13, green: 0.128, blue: 0.124, alpha: 1.0)
+            : NSColor(calibratedRed: 0.965, green: 0.963, blue: 0.958, alpha: 1.0)
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = bgColor.cgColor
     }
 }

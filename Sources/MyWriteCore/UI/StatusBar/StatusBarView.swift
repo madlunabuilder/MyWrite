@@ -6,19 +6,12 @@ public final class StatusBarView: NSView {
     public var onToggleFocusMode: (() -> Void)?
 
     private let separator = NSBox()
-    private let cjkCountLabel = NSTextField(labelWithString: "中文 0 字")
-    private let totalCountLabel = NSTextField(labelWithString: "含标点 0 字")
+    public let wordCountLabel = NSTextField(labelWithString: "0(0)")
     private let saveStatusLabel = NSTextField(labelWithString: "草稿")
 
     private let sourceModeButton = NSButton(title: "实时", target: nil, action: nil)
     private let typewriterButton = NSButton(title: "打字机", target: nil, action: nil)
     private let focusButton = NSButton(title: "专注", target: nil, action: nil)
-
-    private static let numberFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        return f
-    }()
 
     public override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -31,10 +24,11 @@ public final class StatusBarView: NSView {
     }
 
     public func updateWordCount(_ stats: WordCountStats) {
-        let cjkStr = Self.numberFormatter.string(from: NSNumber(value: stats.cjkCharacters)) ?? "\(stats.cjkCharacters)"
-        let totalStr = Self.numberFormatter.string(from: NSNumber(value: stats.totalWithPunctuation)) ?? "\(stats.totalWithPunctuation)"
-        cjkCountLabel.stringValue = "中文 \(cjkStr) 字"
-        totalCountLabel.stringValue = "含标点 \(totalStr) 字"
+        wordCountLabel.stringValue = Self.formattedWordCount(stats)
+    }
+
+    public static func formattedWordCount(_ stats: WordCountStats) -> String {
+        "\(stats.cjkCharacters)(\(stats.totalWithPunctuation))"
     }
 
     public func updateSaveStatus(isDirty: Bool, fileURL: URL?) {
@@ -64,7 +58,8 @@ public final class StatusBarView: NSView {
         separator.boxType = .separator
         separator.translatesAutoresizingMaskIntoConstraints = false
 
-        for label in [cjkCountLabel, totalCountLabel, saveStatusLabel] {
+        wordCountLabel.toolTip = "正文字数(带标点符号的字数)"
+        for label in [wordCountLabel, saveStatusLabel] {
             label.translatesAutoresizingMaskIntoConstraints = false
             label.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
             label.textColor = NSColor.secondaryLabelColor
@@ -72,12 +67,12 @@ public final class StatusBarView: NSView {
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
 
-        configureModeButton(sourceModeButton, action: #selector(sourceClicked))
-        configureModeButton(typewriterButton, action: #selector(typewriterClicked))
-        configureModeButton(focusButton, action: #selector(focusClicked))
+        configureModeButton(sourceModeButton, toolTip: "切换纯源码模式 (⌘/)", action: #selector(sourceClicked))
+        configureModeButton(typewriterButton, toolTip: "打字机模式：当前行始终居中 (⌘⇧T)", action: #selector(typewriterClicked))
+        configureModeButton(focusButton, toolTip: "专注模式：淡化非当前段落 (⌘⇧F)", action: #selector(focusClicked))
         updateModes(isSourceMode: false, isTypewriterMode: false, isFocusMode: false)
 
-        let leftStack = NSStackView(views: [cjkCountLabel, totalCountLabel, saveStatusLabel])
+        let leftStack = NSStackView(views: [wordCountLabel, saveStatusLabel])
         leftStack.translatesAutoresizingMaskIntoConstraints = false
         leftStack.orientation = .horizontal
         leftStack.spacing = 14
@@ -109,22 +104,26 @@ public final class StatusBarView: NSView {
         ])
     }
 
-    private func configureModeButton(_ button: NSButton, action: Selector) {
+    private func configureModeButton(_ button: NSButton, toolTip: String, action: Selector) {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isBordered = false
+        button.wantsLayer = true
+        button.layer?.cornerRadius = 4
+        button.toolTip = toolTip
         button.font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
         button.target = self
         button.action = action
     }
 
     private func styleModeButton(_ button: NSButton, active: Bool) {
-        button.contentTintColor = active ? NSColor.controlAccentColor : NSColor.secondaryLabelColor
-        let color = active ? NSColor.controlAccentColor : NSColor.secondaryLabelColor
+        let accent = NSColor(calibratedRed: 0.851, green: 0.467, blue: 0.341, alpha: 1.0)
+        let color = active ? accent : NSColor.secondaryLabelColor
+        button.layer?.backgroundColor = active ? accent.withAlphaComponent(0.14).cgColor : NSColor.clear.cgColor
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 11.5, weight: active ? .semibold : .regular),
             .foregroundColor: color
         ]
-        button.attributedTitle = NSAttributedString(string: button.title, attributes: attrs)
+        button.attributedTitle = NSAttributedString(string: " \(button.title.trimmingCharacters(in: .whitespaces)) ", attributes: attrs)
     }
 
     @objc private func sourceClicked() {
